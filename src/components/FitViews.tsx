@@ -6,7 +6,7 @@ import { WeightEntry, WorkoutRoutine, Exercise } from '../types';
 import {
   useFit, saveFit, saveFitEntry, todayISO, parseISO, daysBetween, addDays, fmtBR, fmtShort, mondayOf, toISO,
   DAY_NAMES, weekNumberOf, calcTargets, sumMeals, weeklyMeans, suggestAdjust, tmbMifflin,
-  DIET_GLAYDSON, DIET_ELAINNE, buildCardioElainne, buildRoutinesElainne, ELAINNE_EXERCISES, buildProgramGlaydson, buildProgramElainne,
+  DIET_GLAYDSON, DIET_ELAINNE, buildCardioElainne, buildRoutinesElainne, ELAINNE_EXERCISES, buildRoutinesGlaydson, GLAYDSON_EXERCISES, buildProgramGlaydson, buildProgramElainne,
   DietPlan, DietProfile, Meal, CardioSession, CardioPlan, Program, Milestone, Measure,
 } from '../lib/fit';
 
@@ -33,10 +33,11 @@ export function ProgramView({ onNavigate, onInstallRoutines }: { onNavigate: (ta
   const today = todayISO();
 
   const install = async (who: 'glaydson' | 'elainne') => {
-    if (program && !window.confirm(who === 'elainne' ? 'Isso substitui o programa, a dieta, o cardio e os treinos de musculação desta conta. Continuar?' : 'Isso substitui o programa e a dieta desta conta. Continuar?')) return;
+    if (program && !window.confirm(who === 'elainne' ? 'Isso substitui o programa, a dieta, o cardio e os treinos de musculação desta conta. Continuar?' : 'Isso substitui o programa, a dieta e todos os treinos de musculação desta conta pelos da planilha. Continuar?')) return;
     if (who === 'glaydson') {
       await saveFit('program', buildProgramGlaydson());
       await saveFit('diet', { ...DIET_GLAYDSON, updatedAt: Date.now() });
+      onInstallRoutines?.(buildRoutinesGlaydson(), GLAYDSON_EXERCISES, true);
     } else {
       const start = mondayOf(elStart);
       await saveFit('program', buildProgramElainne(start));
@@ -134,6 +135,7 @@ export function ProgramView({ onNavigate, onInstallRoutines }: { onNavigate: (ta
       <div className={card}>
         <div className="text-[13px] text-[#9AA1AD]">Treino de força e corrida ficam em Treinar e Plano. {diet ? 'Dieta carregada.' : 'Sem dieta.'} {cardioPlan ? 'Cardio carregado.' : ''}</div>
         <div className="flex gap-2 mt-2">
+          <button className={btnS} onClick={() => onInstallRoutines?.(buildRoutinesGlaydson(), GLAYDSON_EXERCISES, true)}>Refazer treinos de musculação</button>
           <button className={btnS} onClick={() => install('glaydson')}>Recarregar plano do TAF</button>
           <button className={btnS} onClick={() => install('elainne')}>Recarregar plano de recomposição</button>
         </div>

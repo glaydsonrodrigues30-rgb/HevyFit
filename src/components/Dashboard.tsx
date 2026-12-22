@@ -36,6 +36,7 @@ interface DashboardProps {
   weightHistory: WeightEntry[];
   currentCycle: TrainingCycle | null;
   routines: WorkoutRoutine[];
+  exercises?: { id: string; name: string }[];
   runs?: RunLog[];
   activeWorkout?: ActiveWorkout | null;
   currentUser?: any;
@@ -52,6 +53,7 @@ export default function Dashboard({
   weightHistory = [],
   currentCycle,
   routines = [],
+  exercises = [],
   runs = [],
   activeWorkout = null,
   currentUser = null,
@@ -474,7 +476,7 @@ export default function Dashboard({
                 </p>
               )}
               <p className="text-[13px] text-[#6B7280] mt-1 tabular-nums">
-                {todayRoutine.exercises.length} exercícios · cerca de {Math.round(todayRoutine.exercises.length * 8)} min
+                {todayRoutine.exercises.length} exercícios · {todayRoutine.exercises.reduce((a, e) => a + e.sets.length, 0)} séries · ~{Math.round(todayRoutine.exercises.reduce((a, e) => a + e.sets.length, 0) * 2.8)} min
               </p>
             </div>
 
@@ -484,7 +486,7 @@ export default function Dashboard({
                 {todayRoutine.exercises.slice(0, 3).map((ex, idx) => (
                   <div key={idx} className="flex items-center justify-between">
                     <span className="truncate pr-2 text-[#F2F3F5]">
-                      • {ex.exerciseId.replace(/^ex_/, '').replace(/_/g, ' ')}
+                      {exercises.find(e => e.id === ex.exerciseId)?.name || 'Exercício'}
                     </span>
                     <span className="text-[#6B7280] text-[12px] tabular-nums shrink-0">
                       {ex.sets.length} séries

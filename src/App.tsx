@@ -1491,6 +1491,7 @@ export default function App() {
             weightHistory={weightHistory}
             currentCycle={currentCycle}
             routines={routines}
+            exercises={exercises}
             runs={runs}
             activeWorkout={activeWorkout}
             currentUser={currentUser}

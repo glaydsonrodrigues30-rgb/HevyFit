@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -55,3 +55,60 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.18);
 }
+
+
+/* ================= TEMA FUTURISTA (HUD) ================= */
+:root { --hf-cyan: #22D3EE; --hf-violet: #8B7BFF; --hf-line: rgba(80, 190, 255, 0.14); }
+body {
+  background-color: #04060C;
+  background-image:
+    radial-gradient(900px 500px at 8% -8%, rgba(34, 211, 238, 0.13), transparent 60%),
+    radial-gradient(800px 520px at 100% 108%, rgba(139, 123, 255, 0.16), transparent 60%);
+  background-attachment: fixed;
+}
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 20%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse at 50% 20%, #000 20%, transparent 75%);
+}
+h1, h2, h3 { font-family: "Space Grotesk", "Inter", sans-serif; letter-spacing: -0.01em; }
+h1 { text-shadow: 0 0 28px rgba(34, 211, 238, 0.25); }
+.tabular-nums { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+/* Superfícies em vidro com borda de luz */
+[class*="bg-[#15171C]"] {
+  background: linear-gradient(160deg, rgba(18, 26, 42, 0.82), rgba(8, 12, 22, 0.86)) !important;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-color: var(--hf-line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+[class*="bg-[#1C1F26]"] {
+  background: linear-gradient(160deg, rgba(26, 38, 60, 0.8), rgba(14, 20, 34, 0.85)) !important;
+  border-color: var(--hf-line) !important;
+}
+[class*="border-[rgba(255,255,255,0.07)"], [class*="border-[rgba(255,255,255,0.1)"], [class*="border-[rgba(255,255,255,0.12)"] {
+  border-color: var(--hf-line) !important;
+}
+/* Cartão do dia atual: brilho ciano */
+[class*="border-[#7C6CFF]/50"], [class*="border-[#7C6CFF]/40"] {
+  border-color: rgba(34, 211, 238, 0.75) !important;
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25), 0 0 36px rgba(34, 211, 238, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+/* Botões primários: gradiente neon */
+[class*="from-[#7C6CFF]"] {
+  background-image: linear-gradient(90deg, #22D3EE, #8B7BFF) !important;
+  box-shadow: 0 0 26px rgba(34, 211, 238, 0.32);
+  color: #031018 !important;
+  letter-spacing: 0.02em;
+}
+[class*="from-[#7C6CFF]"] * { color: #031018 !important; }
+[class*="from-[#7C6CFF]"]:hover { filter: brightness(1.1); }
+/* Realces de texto violeta passam a ciano */
+[class*="text-[#7C6CFF]"] { color: var(--hf-cyan) !important; }
+[class*="bg-[#7C6CFF]/15"], [class*="bg-[#7C6CFF]/10"] { background-color: rgba(34, 211, 238, 0.12) !important; }
+.hf-routine-names { min-height: 2.6em; }
+::selection { background: rgba(34, 211, 238, 0.35); }

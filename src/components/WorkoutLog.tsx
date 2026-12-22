@@ -794,32 +794,15 @@ export default function WorkoutLog({
                             </p>
                           )}
                           <p className="text-[12px] text-[#6B7280] mt-1 tabular-nums">
-                            {routine.exercises.length} exercícios · cerca de {Math.round(routine.exercises.length * 8)} min
+                            {routine.exercises.length} exercícios · {totalSets} séries · ~{Math.round(totalSets * 2.8)} min
                           </p>
                         </div>
 
-                        {/* Exercises preview list */}
-                        <div className="pt-2 border-t border-[rgba(255,255,255,0.07)] space-y-1 text-left">
-                          <span className="text-[11px] text-[#6B7280] font-medium block">Exercícios inclusos:</span>
-                          <div className="space-y-1 max-h-24 overflow-y-auto pr-1">
-                            {routine.exercises.slice(0, 4).map((item, id) => {
-                              const exName = availableExercises.find(e => e.id === item.exerciseId)?.name || item.exerciseId;
-                              return (
-                                <div key={id} className="text-[12px] text-[#9AA1AD] flex items-center justify-between">
-                                  <span className="truncate pr-2 text-[#F2F3F5]">• {exName}</span>
-                                  <span className="text-[#6B7280] text-[11px] tabular-nums shrink-0">
-                                    {item.sets.length}x
-                                  </span>
-                                </div>
-                              );
-                            })}
-                            {routine.exercises.length > 4 && (
-                              <span className="text-[11px] text-[#6B7280] block pt-0.5">
-                                + {routine.exercises.length - 4} outros exercícios
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                        {/* Resumo: 3 primeiros exercícios em uma linha */}
+                        <p className="hf-routine-names text-[12px] text-[#9AA1AD] leading-relaxed line-clamp-2">
+                          {routine.exercises.slice(0, 3).map(item => availableExercises.find(e => e.id === item.exerciseId)?.name || 'Exercício').join(' · ')}
+                          {routine.exercises.length > 3 ? ` · +${routine.exercises.length - 3}` : ''}
+                        </p>
                       </div>
 
                       {/* Primary Action Button */}
