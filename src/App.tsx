@@ -902,6 +902,21 @@ export default function App() {
     }
   };
 
+  const handleInstallRoutines = async (newRoutines: WorkoutRoutine[], newEx: Exercise[], replace: boolean) => {
+    const have = new Set(exercises.map(e => e.id));
+    const mergedEx = [...exercises, ...newEx.filter(e => !have.has(e.id))];
+    const nextRoutines = replace ? newRoutines : [...routines.filter(r => !newRoutines.some(n => n.id === r.id)), ...newRoutines];
+    setExercises(mergedEx);
+    setRoutines(nextRoutines);
+    if (currentUser && auth.currentUser) {
+      try {
+        await setDoc(doc(db, 'users', currentUser.uid), JSON.parse(JSON.stringify({ exercises: mergedEx, routines: nextRoutines })), { merge: true });
+      } catch (error) {
+        console.error('Erro ao instalar treinos:', error);
+      }
+    }
+  };
+
   const handleUpdateExercise = async (updatedEx: Exercise) => {
     const updated = exercises.map(e => e.id === updatedEx.id ? updatedEx : e);
     setExercises(updated);
@@ -1943,7 +1958,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'program' && <ProgramView onNavigate={setActiveTab} />}
+        {activeTab === 'program' && <ProgramView onNavigate={setActiveTab} onInstallRoutines={handleInstallRoutines} />}
         {activeTab === 'cardio' && <CardioView />}
         {activeTab === 'diet' && <DietView weightHistory={weightHistory} />}
         {activeTab === 'progress' && <ProgressView weightHistory={weightHistory} onAddWeight={handleAddWeight} />}

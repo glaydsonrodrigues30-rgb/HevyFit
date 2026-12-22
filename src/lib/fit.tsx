@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db, auth } from './firebase';
-import type { WeightEntry } from '../types';
+import type { WeightEntry, Exercise, WorkoutRoutine } from '../types';
 
 /* ---------- Tipos ---------- */
 export interface Macros { kcal: number; p: number; c: number; f: number }
@@ -308,3 +308,49 @@ export const buildProgramElainne = (startDate: string): Program => {
     ],
   };
 };
+
+/* ---------- Modelo: musculação da Elainne (4 sessões + abdômen) ---------- */
+const EX = (id: string, name: string, targetMuscle: string, equipment: string): Exercise => ({ id, name, category: 'Hipertrofia', targetMuscle, equipment });
+export const ELAINNE_EXERCISES: Exercise[] = [
+  EX('el_dev_halter', 'Desenvolvimento com Halteres Sentado', 'Ombros', 'Halteres'),
+  EX('el_supino_halter', 'Supino Reto com Halteres', 'Peito', 'Halteres'),
+  EX('el_frances_uni', 'Tríceps Francês Unilateral', 'Tríceps', 'Halteres'),
+  EX('el_crucifixo_inv', 'Crucifixo Inverso', 'Ombros Posterior', 'Halteres'),
+  EX('el_pelvica', 'Elevação Pélvica com Barra', 'Glúteos', 'Barra'),
+  EX('el_rdl', 'Levantamento Terra Romeno', 'Posterior de Coxa', 'Barra'),
+  EX('el_goblet', 'Agachamento Goblet com Halter', 'Quadríceps', 'Halteres'),
+  EX('el_abducao_cabo', 'Abdução de Quadril no Cabo', 'Glúteos', 'Cabo'),
+  EX('el_elev_lat_cabo', 'Elevação Lateral no Cabo Unilateral', 'Ombros', 'Cabo'),
+  EX('el_triceps_cabo_uni', 'Tríceps no Cabo Unilateral', 'Tríceps', 'Cabo'),
+  EX('el_dead_bug', 'Dead Bug', 'Abdômen', 'Peso Corporal'),
+  EX('el_sumo', 'Agachamento Sumô com Halter', 'Glúteos', 'Halteres'),
+  EX('el_avanco', 'Avanço ou Step-up', 'Pernas', 'Halteres'),
+  EX('el_ponte_uni', 'Ponte de Glúteo Unilateral', 'Glúteos', 'Peso Corporal'),
+  EX('el_abd_polia', 'Abdominal na Polia', 'Abdômen', 'Cabo'),
+];
+type RX = [string, number, string, number];
+const RT = (id: string, name: string, description: string, dayOfWeek: number, list: RX[]): WorkoutRoutine => ({
+  id, name, description, dayOfWeek,
+  exercises: list.map(([exerciseId, n, reps, rest]) => ({
+    exerciseId, restTimer: rest,
+    progressionNotes: 'Completou o topo das repetições em todas as séries: subir 1 a 2 kg.',
+    observations: 'Semana 1: 2 séries e 3 repetições sobrando. Depois: terminar com 2 sobrando, sem ir à falha. Semanas 4, 8 e 12: cerca de 30% menos séries.',
+    sets: Array.from({ length: n }, () => ({ weight: 0, reps, type: 'Trabalho' as const })),
+  })),
+});
+export const buildRoutinesElainne = (): WorkoutRoutine[] => [
+  RT('el_seg', 'Superior A: ombros e braços (Seg)', 'Segunda, cerca de 19:00. Aquecer 5 min na esteira ou bicicleta.', 1, [
+    ['el_dev_halter', 3, '8-12', 150], ['lateral_raise', 4, '12-15', 75], ['tricep_pushdown', 3, '10-15', 75], ['el_supino_halter', 3, '8-12', 120],
+    ['el_frances_uni', 3, '10-12', 75], ['barbell_curl', 2, '10-12', 75], ['face_pull', 3, '15', 60]]),
+  RT('el_ter', 'Inferior A: glúteos e posterior (Ter)', 'Terça, cerca de 19:00. Aquecer 5 min na esteira ou bicicleta.', 2, [
+    ['el_pelvica', 4, '8-12', 150], ['el_rdl', 3, '8-12', 150], ['el_goblet', 3, '10-12', 90], ['leg_curl', 3, '10-15', 75],
+    ['el_abducao_cabo', 3, '12-15', 75], ['calf_raises', 3, '12-15', 60], ['plank', 3, '30-40 s', 60]]),
+  RT('el_qua', 'Abdômen (Qua, depois do cardio)', 'Quarta à noite, junto com o cardio na esteira (aba Cardio).', 3, [
+    ['plank', 3, '30-40 s', 60], ['el_dead_bug', 3, '8 por lado', 60], ['el_abd_polia', 3, '12-15', 60]]),
+  RT('el_qui', 'Superior B: costas e braços (Qui)', 'Quinta, cerca de 19:00. Aquecer 5 min na esteira ou bicicleta.', 4, [
+    ['lat_pulldown', 4, '8-12', 120], ['cable_row', 3, '10-12', 90], ['el_elev_lat_cabo', 3, '12-15', 60], ['el_triceps_cabo_uni', 3, '12-15', 60],
+    ['hammer_curl', 2, '10-12', 60], ['el_crucifixo_inv', 3, '15', 60], ['el_dead_bug', 3, '8 por lado', 60]]),
+  RT('el_sex', 'Inferior B: quadríceps e glúteos (Sex)', 'Sexta, cerca de 19:00. Aquecer 5 min na esteira ou bicicleta.', 5, [
+    ['el_sumo', 4, '8-12', 150], ['el_avanco', 3, '10 por perna', 90], ['el_ponte_uni', 3, '10-12', 75], ['leg_extension', 3, '12-15', 75],
+    ['el_abducao_cabo', 3, '15', 60], ['calf_raises', 3, '15', 60], ['el_abd_polia', 3, '12-15', 60]]),
+];

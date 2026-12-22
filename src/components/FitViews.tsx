@@ -2,11 +2,11 @@
  * Telas: Programa (prazos), Cardio, Dieta (macros) e Evolução (peso e medidas).
  */
 import React, { useMemo, useState } from 'react';
-import { WeightEntry } from '../types';
+import { WeightEntry, WorkoutRoutine, Exercise } from '../types';
 import {
   useFit, saveFit, saveFitEntry, todayISO, parseISO, daysBetween, addDays, fmtBR, fmtShort, mondayOf, toISO,
   DAY_NAMES, weekNumberOf, calcTargets, sumMeals, weeklyMeans, suggestAdjust, tmbMifflin,
-  DIET_GLAYDSON, DIET_ELAINNE, buildCardioElainne, buildProgramGlaydson, buildProgramElainne,
+  DIET_GLAYDSON, DIET_ELAINNE, buildCardioElainne, buildRoutinesElainne, ELAINNE_EXERCISES, buildProgramGlaydson, buildProgramElainne,
   DietPlan, DietProfile, Meal, CardioSession, CardioPlan, Program, Milestone, Measure,
 } from '../lib/fit';
 
@@ -27,13 +27,13 @@ function Bar({ value, max, color = '#7C6CFF' }: { value: number; max: number; co
 }
 
 /* ====================== PROGRAMA ====================== */
-export function ProgramView({ onNavigate }: { onNavigate: (tab: string) => void }) {
+export function ProgramView({ onNavigate, onInstallRoutines }: { onNavigate: (tab: string) => void; onInstallRoutines?: (routines: WorkoutRoutine[], exercises: Exercise[], replace: boolean) => void }) {
   const { program, diet, cardioPlan } = useFit();
   const [elStart, setElStart] = useState(() => { const t = new Date(); const d = (8 - t.getDay()) % 7 || 7; t.setDate(t.getDate() + d); return toISO(t); });
   const today = todayISO();
 
   const install = async (who: 'glaydson' | 'elainne') => {
-    if (program && !window.confirm('Isso substitui o programa, a dieta e o cardio atuais desta conta. Continuar?')) return;
+    if (program && !window.confirm(who === 'elainne' ? 'Isso substitui o programa, a dieta, o cardio e os treinos de musculação desta conta. Continuar?' : 'Isso substitui o programa e a dieta desta conta. Continuar?')) return;
     if (who === 'glaydson') {
       await saveFit('program', buildProgramGlaydson());
       await saveFit('diet', { ...DIET_GLAYDSON, updatedAt: Date.now() });
@@ -42,6 +42,7 @@ export function ProgramView({ onNavigate }: { onNavigate: (tab: string) => void 
       await saveFit('program', buildProgramElainne(start));
       await saveFit('diet', { ...DIET_ELAINNE, updatedAt: Date.now() });
       await saveFit('cardioPlan', buildCardioElainne(start));
+      onInstallRoutines?.(buildRoutinesElainne(), ELAINNE_EXERCISES, true);
     }
   };
 
@@ -57,7 +58,7 @@ export function ProgramView({ onNavigate }: { onNavigate: (tab: string) => void 
         </div>
         <div className={card}>
           <div className="text-[15px] font-semibold text-[#F2F3F5]">Recomposição 12 semanas (Elainne)</div>
-          <Sub>Força 4x, cardio 2x na esteira e dieta de 1.670 kcal, com medidas nas semanas 4, 8 e 12.</Sub>
+          <Sub>Força 4x (treinos de musculação entram na aba Treinar), cardio 2x na esteira e dieta de 1.670 kcal, com medidas nas semanas 4, 8 e 12.</Sub>
           <label className={`${lbl} mt-3`}>Início (segunda-feira)</label>
           <input type="date" className={`${inp} max-w-[200px]`} value={elStart} onChange={e => setElStart(e.target.value)} />
           <button className={`${btnP} mt-3`} onClick={() => install('elainne')}>Carregar plano de recomposição</button>
