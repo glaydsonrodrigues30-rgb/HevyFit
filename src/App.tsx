@@ -30,7 +30,9 @@ import {
   CheckCircle2,
   User,
   Footprints,
-  ChevronDown
+  ChevronDown,
+  Flame,
+  Heart
 } from 'lucide-react';
 import { ActiveWorkout, Exercise, SetType, TrainingCycle, WeightEntry, WorkoutHistory, WorkoutRoutine, StandardWorkout, StandardExercise, ExerciseWorkoutState, getCycleCurrentWeek, RunLog, TafWorkoutDef, RunPlanConfig } from './types';
 import { setActivePlan } from './lib/tafPlanData';
@@ -53,6 +55,8 @@ import AdminView from './components/AdminView';
 import WeeklyReport from './components/WeeklyReport';
 import RunningTracker from './components/RunningTracker';
 import TafPlanView from './components/TafPlanView';
+import { ProgramView, CardioView, DietView, ProgressView } from './components/FitViews';
+import { applyFitSnapshot, resetFit } from './lib/fit';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, logOut, db } from './lib/firebase';
 import { doc, onSnapshot, getDoc, setDoc } from 'firebase/firestore';
@@ -107,6 +111,10 @@ export default function App() {
       'exercises',
       'weight',
       'cycle',
+      'program',
+      'cardio',
+      'diet',
+      'progress',
       'admin'
     ];
     if (validTabs.includes(path)) {
@@ -132,6 +140,10 @@ export default function App() {
       'exercises',
       'weight',
       'cycle',
+      'program',
+      'cardio',
+      'diet',
+      'progress',
       'admin'
     ];
 
@@ -344,6 +356,7 @@ export default function App() {
             if (data.runPlan !== undefined) {
               setActivePlan(data.runPlan as RunPlanConfig);
             }
+            applyFitSnapshot(data);
 
             // Always update basic info to keep admin user list current
             // Sem await e no máximo a cada 12h: não trava o carregamento nem gasta cota de gravação
@@ -506,6 +519,7 @@ export default function App() {
         if (data.runPlan !== undefined) {
           setActivePlan(data.runPlan as RunPlanConfig);
         }
+        applyFitSnapshot(data);
       }
     }, (error) => {
       handleFirestoreError(error, OperationType.GET, `users/${currentUser.uid}`);
@@ -1014,6 +1028,7 @@ export default function App() {
     try {
       if (auth.currentUser) {
         await logOut();
+        resetFit();
       }
     } catch (e) {
       console.error('Falha ao deslogar:', e);
@@ -1150,6 +1165,10 @@ export default function App() {
             {[
               { id: 'history', label: 'Histórico', icon: History },
               { id: 'exercises', label: 'Exercícios', icon: TrendingUp },
+              { id: 'program', label: 'Programa e prazos', icon: Target },
+              { id: 'diet', label: 'Dieta e macros', icon: Flame },
+              { id: 'cardio', label: 'Cardio', icon: Heart },
+              { id: 'progress', label: 'Evolução', icon: TrendingUp },
               { id: 'weight', label: 'Peso corporal', icon: Scale },
               { id: 'cycle', label: 'Ciclo', icon: Activity },
               ...(currentUser && currentUser.email === 'glaydson.rodrigues30@gmail.com'
@@ -1378,6 +1397,10 @@ export default function App() {
                 {[
                   { id: 'history', label: 'Histórico de treinos', icon: History },
                   { id: 'exercises', label: 'Exercícios', icon: TrendingUp },
+                  { id: 'program', label: 'Programa e prazos', icon: Target },
+                  { id: 'diet', label: 'Dieta e macros', icon: Flame },
+                  { id: 'cardio', label: 'Cardio', icon: Heart },
+                  { id: 'progress', label: 'Evolução', icon: TrendingUp },
                   { id: 'weight', label: 'Peso corporal', icon: Scale },
                   { id: 'cycle', label: 'Ciclo de treino', icon: Activity },
                   ...(currentUser && currentUser.email === 'glaydson.rodrigues30@gmail.com'
@@ -1919,6 +1942,11 @@ export default function App() {
             onDeleteStandardWorkout={handleDeleteStandardWorkout}
           />
         )}
+
+        {activeTab === 'program' && <ProgramView onNavigate={setActiveTab} />}
+        {activeTab === 'cardio' && <CardioView />}
+        {activeTab === 'diet' && <DietView weightHistory={weightHistory} />}
+        {activeTab === 'progress' && <ProgressView weightHistory={weightHistory} onAddWeight={handleAddWeight} />}
 
         {activeTab === 'weight' && (
           <WeightTracker

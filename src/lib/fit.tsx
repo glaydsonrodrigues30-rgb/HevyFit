@@ -1,0 +1,302 @@
+/**
+ * Módulos de Programa (prazos), Cardio, Dieta (macros) e Evolução.
+ * Dados salvos no documento users/{uid} (campos: program, diet, cardioPlan, dietLog, cardioLog, measures).
+ */
+import { useSyncExternalStore } from 'react';
+import { doc, setDoc } from 'firebase/firestore';
+import { db, auth } from './firebase';
+import type { WeightEntry } from '../types';
+
+/* ---------- Tipos ---------- */
+export interface Macros { kcal: number; p: number; c: number; f: number }
+export interface MealOption { label: string; text: string; kcal: number; p: number }
+export interface Meal { id: string; name: string; time: string; text: string; kcal: number; p: number; c: number; f: number; options?: MealOption[] }
+export interface DietProfile {
+  sex: 'M' | 'F'; age: number; heightCm: number; weightKg: number;
+  activity: number; adjustKcal: number; proteinPerKg: number; fatPct: number; tmbOverride?: number;
+}
+export interface AdjustRule { kind: 'recomp' | 'loss'; text: string }
+export interface DietPlan {
+  name: string; profile: DietProfile;
+  training: Macros; rest: Macros | null; restSkip: string[];
+  meals: Meal[]; notes: string[]; subs: { theme: string; text: string }[];
+  rule: AdjustRule; waterL: string; updatedAt: number;
+}
+export interface DietDay { done?: string[]; picks?: Record<string, string>; free?: boolean }
+
+export interface CardioInterval { warmMin: number; reps: number; workSec: number; restSec: number; workKmh: number; restKmh: number; coolMin: number }
+export interface CardioSession {
+  id: string; dayOfWeek: number; title: string; modality: string; minutes: number;
+  speedKmh?: number; inclinePct?: number; detail: string; interval?: CardioInterval;
+}
+export interface CardioWeek { n: number; note?: string; sessions: CardioSession[] }
+export interface CardioPlan { name: string; startDate: string; weeks: CardioWeek[]; extra: CardioSession[]; updatedAt: number }
+export interface CardioDone { minutes: number; modality: string; rpe: number; notes?: string; sessionId?: string }
+
+export interface Phase { name: string; start: string; end: string; goal: string }
+export interface Milestone { id: string; date: string; label: string; kind: 'teste' | 'medida' | 'prova' | 'ajuste'; target?: string }
+export interface Program {
+  key: 'glaydson' | 'elainne' | 'custom'; name: string; objective: string;
+  startDate: string; endDate: string; phases: Phase[]; milestones: Milestone[];
+  goalWeightKg?: number; updatedAt: number;
+}
+export interface Measure { label: string; date?: string; arm?: number; waist?: number; hip?: number; thigh?: number; fatPct?: number; leanKg?: number; weightKg?: number; note?: string }
+
+export interface FitData {
+  program?: Program; diet?: DietPlan; cardioPlan?: CardioPlan;
+  dietLog?: Record<string, DietDay>; cardioLog?: Record<string, CardioDone[]>; measures?: Record<string, Measure>;
+}
+
+/* ---------- Datas ---------- */
+export const pad = (n: number) => String(n).padStart(2, '0');
+export const toISO = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parseISO = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+export const todayISO = () => toISO(new Date());
+export const addDays = (iso: string, n: number) => { const d = parseISO(iso); d.setDate(d.getDate() + n); return toISO(d); };
+export const daysBetween = (a: string, b: string) => Math.round((parseISO(b).getTime() - parseISO(a).getTime()) / 86400000);
+export const mondayOf = (iso: string) => { const d = parseISO(iso); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return toISO(d); };
+export const fmtBR = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+export const fmtShort = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+export const DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+export const DAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+export const weekNumberOf = (startDate: string, iso: string) => Math.floor(daysBetween(mondayOf(startDate), iso) / 7) + 1;
+
+/* ---------- Cálculos de nutrição ---------- */
+export const tmbMifflin = (p: Pick<DietProfile, 'sex' | 'age' | 'heightCm' | 'weightKg'>) =>
+  Math.round(10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'M' ? 5 : -161));
+export const calcTargets = (p: DietProfile): Macros & { tmb: number; tdee: number } => {
+  const tmb = p.tmbOverride && p.tmbOverride > 0 ? p.tmbOverride : tmbMifflin(p);
+  const tdee = Math.round(tmb * p.activity);
+  const kcal = Math.round((tdee + p.adjustKcal) / 5) * 5;
+  const pr = Math.round(p.proteinPerKg * p.weightKg);
+  const f = Math.round((kcal * p.fatPct) / 100 / 9);
+  const c = Math.max(0, Math.round((kcal - pr * 4 - f * 9) / 4));
+  return { kcal, p: pr, c, f, tmb, tdee };
+};
+export const sumMeals = (meals: Meal[]): Macros => ({
+  kcal: Math.round(meals.reduce((a, m) => a + m.kcal, 0)),
+  p: Math.round(meals.reduce((a, m) => a + m.p, 0)),
+  c: Math.round(meals.reduce((a, m) => a + m.c, 0)),
+  f: Math.round(meals.reduce((a, m) => a + m.f, 0)),
+});
+
+export interface WeekMean { weekStart: string; mean: number; count: number; delta: number | null }
+export const weeklyMeans = (weights: WeightEntry[]): WeekMean[] => {
+  const by = new Map<string, number[]>();
+  [...weights].sort((a, b) => a.timestamp - b.timestamp).forEach(w => {
+    const k = mondayOf(toISO(new Date(w.timestamp)));
+    by.set(k, [...(by.get(k) || []), w.weight]);
+  });
+  const out: WeekMean[] = [];
+  [...by.keys()].sort().forEach(k => {
+    const arr = by.get(k)!;
+    const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+    out.push({ weekStart: k, mean, count: arr.length, delta: out.length ? mean - out[out.length - 1].mean : null });
+  });
+  return out;
+};
+export const suggestAdjust = (means: WeekMean[], rule: AdjustRule): { delta: number; msg: string } => {
+  if (means.length < 2) return { delta: 0, msg: 'Faltam dados: registre 3 pesagens por semana, em jejum, por pelo menos 2 semanas.' };
+  const last = means[means.length - 1];
+  const d = last.delta ?? 0;
+  if (rule.kind === 'recomp') {
+    if (d > 0.3) return { delta: -125, msg: `Média subiu ${d.toFixed(2)} kg na semana. Tirar 100 a 150 kcal (carboidrato do lanche da noite).` };
+    if (d < 0) return { delta: 150, msg: `Média caiu ${Math.abs(d).toFixed(2)} kg. Subir cerca de 150 kcal e evitar déficit prolongado.` };
+    return { delta: 0, msg: 'Peso estável (variação até +0,3 kg). Manter as calorias.' };
+  }
+  if (d < -0.5) return { delta: 100, msg: `Perda de ${Math.abs(d).toFixed(2)} kg na semana é rápida demais. Subir cerca de 100 kcal.` };
+  if (means.length >= 3 && last.mean >= means[means.length - 3].mean) return { delta: -125, msg: 'A média não caiu em 2 semanas. Tirar 100 a 150 kcal (azeite e 20 g de queijo) ou subir 5 a 10 min de cardio.' };
+  return { delta: 0, msg: 'Ritmo adequado. Manter o plano.' };
+};
+
+/* ---------- Store (módulo) ---------- */
+const LS = 'hevyfit_fit_v1';
+let state: FitData = (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch { return {}; } })();
+const subs = new Set<() => void>();
+const emit = () => { try { localStorage.setItem(LS, JSON.stringify(state)); } catch { /* ignore */ } subs.forEach(f => f()); };
+const KEYS: (keyof FitData)[] = ['program', 'diet', 'cardioPlan', 'dietLog', 'cardioLog', 'measures'];
+export const applyFitSnapshot = (data: Record<string, unknown>) => {
+  let changed = false;
+  const next: FitData = { ...state };
+  KEYS.forEach(k => { if (data[k] !== undefined) { (next as Record<string, unknown>)[k] = data[k]; changed = true; } });
+  if (changed) { state = next; emit(); }
+};
+export const resetFit = () => { state = {}; emit(); };
+export const useFit = (): FitData => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+export async function saveFit<K extends keyof FitData>(key: K, value: NonNullable<FitData[K]>) {
+  const v = clean(value);
+  state = { ...state, [key]: v }; emit();
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  try { await setDoc(doc(db, 'users', uid), { [key]: v }, { merge: true }); } catch (e) { console.error('Erro ao salvar', key, e); }
+}
+const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+/** Grava uma entrada de mapa (ex.: dietLog[data]) com atraso de 1,5 s para poupar gravações. */
+export function saveFitEntry<K extends 'dietLog' | 'cardioLog' | 'measures'>(key: K, sub: string, value: NonNullable<FitData[K]>[string]) {
+  const v = clean(value);
+  state = { ...state, [key]: { ...(state[key] || {}), [sub]: v } } as FitData; emit();
+  const t = `${key}.${sub}`;
+  clearTimeout(timers[t]);
+  timers[t] = setTimeout(async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    try { await setDoc(doc(db, 'users', uid), { [key]: { [sub]: v } }, { merge: true }); } catch (e) { console.error('Erro ao salvar', t, e); }
+  }, 1500);
+}
+
+/* ---------- Modelos: dieta ---------- */
+const M = (id: string, name: string, time: string, text: string, kcal: number, p: number, c: number, f: number, opts: [string, string, number, number][] = []): Meal =>
+  ({ id, name, time, text, kcal, p, c, f, options: opts.map(([label, text, kcal, p]) => ({ label, text, kcal, p })) });
+
+export const DIET_GLAYDSON: DietPlan = {
+  name: 'Recomposição sem corte (treino 6x + corrida)',
+  profile: { sex: 'M', age: 30, heightCm: 175, weightKg: 64.4, activity: 1.6, adjustKcal: 0, proteinPerKg: 2.5, fatPct: 25, tmbOverride: 1551 },
+  training: { kcal: 2480, p: 165, c: 280, f: 70 }, rest: { kcal: 2150, p: 157, c: 0, f: 0 }, restSkip: ['lancheTarde'],
+  meals: [
+    M('cafe', 'Café da manhã, pré-treino', '05:45', '2 ovos mexidos, 2 fatias de pão integral e 1 banana', 370, 18, 48.5, 12, [
+      ['A', '1 pão francês, 2 ovos mexidos e 1 maçã', 356, 17], ['B', '130 g de cuscuz, 2 ovos mexidos e 1 banana', 387, 16], ['C', '40 g de aveia com 200 ml de leite semidesnatado, 1 banana e 1 ovo cozido', 421, 19]]),
+    M('pos', 'Pós-treino', '08:00', 'Shake com 30 g de whey, 1 banana e 30 g de aveia, batido na água', 327, 29, 47, 4, [
+      ['A', '2 fatias de pão de forma com 100 g de frango desfiado e 1 banana', 379, 37], ['B', '200 g de iogurte grego natural, 1 banana e 30 g de aveia', 401, 23], ['C', '30 g de whey e 1 pão francês com 1 colher de sopa de pasta de amendoim', 360, 32]]),
+    M('almoco', 'Almoço', '12:30', '120 g de peito de frango grelhado, 180 g de arroz cozido, 80 g de feijão, salada à vontade e 10 ml de azeite', 572, 47, 61.4, 13.8, [
+      ['A', '130 g de patinho grelhado, 180 g de arroz, 80 g de feijão, salada e 5 ml de azeite', 621, 56], ['B', '120 g de frango grelhado, 160 g de macarrão cozido com molho de tomate, 15 g de parmesão e 10 ml de azeite', 549, 50],
+      ['C', '130 g de tilápia grelhada, 180 g de arroz, 80 g de feijão, salada e 15 ml de azeite', 592, 43], ['D (1x por semana)', '120 g de picanha grelhada, 180 g de arroz, 80 g de feijão e salada', 639, 43]]),
+    M('lancheTarde', 'Lanche da tarde, pré-corrida', '16:30', '1 pão francês com 1 colher de sopa de pasta de amendoim e 1 banana', 330, 9.5, 52, 9, [
+      ['A', '2 fatias de pão de forma com 1 colher de sopa de mel e 1 banana', 284, 5], ['B', '130 g de cuscuz, 1 ovo cozido e 1 banana', 312, 9], ['C', '1 pão francês com 1 colher de sopa de pasta de amendoim e 1 maçã', 296, 8]]),
+    M('jantar', 'Jantar, pós-corrida', '20:30', '120 g de patinho grelhado, 120 g de arroz cozido, 100 g de batata-doce, legumes e 10 ml de azeite', 584, 47, 51.6, 18.8, [
+      ['A', '120 g de frango grelhado, 150 g de arroz, 100 g de batata-doce, legumes e 10 ml de azeite', 550, 43], ['B', 'Omelete de 3 ovos com 80 g de frango desfiado e 20 g de queijo, 150 g de arroz e legumes', 610, 52],
+      ['C', '120 g de carne moída magra, 150 g de macarrão cozido com molho de tomate e 20 g de parmesão', 550, 46], ['D (1x por semana)', '130 g de picanha grelhada, 120 g de arroz e 100 g de batata-doce', 608, 41]]),
+    M('ceia', 'Ceia', '22:30', '150 g de iogurte grego natural, 1 maçã e 15 g de castanha-do-pará', 299, 15.5, 21, 14, [
+      ['A', '150 g de iogurte grego natural, 1 banana e 1 colher de chá de pasta de amendoim', 295, 16], ['B', '2 fatias de pão de forma com 40 g de queijo coalho', 262, 13],
+      ['C', '30 g de whey, 1 maçã e 15 g de castanha-do-pará', 274, 26], ['D', '100 g de cuscuz e 2 ovos', 263, 14]]),
+  ],
+  notes: [
+    'Valores aproximados, com os pesos dos alimentos já prontos (grelhados ou cozidos).',
+    'Domingo (descanso): pular o lanche pré-corrida e manter o resto. Total cerca de 2.150 kcal e 157 g de proteína.',
+    'Água: 3 a 3,5 litros por dia, mais nos dias de corrida.',
+    'Lanche pré-corrida de 60 a 90 min antes da corrida; jantar logo depois.',
+    'Nas terças (intervalado), garantir o carboidrato do almoço e do pré-corrida.',
+    'Trocar uma refeição por vez, no mesmo horário. Cada opção fica a até uns 60 kcal da base.',
+    'Estratégia: recomposição sem corte (SHBG elevada piora com déficit crônico). Proteína ~2,5 g/kg, gordura no mínimo 25% das kcal, carboidrato no restante, concentrado em volta do treino.',
+  ],
+  subs: [],
+  rule: { kind: 'recomp', text: 'Pesar em jejum 3x por semana e olhar a média. Subiu mais de 0,3 kg/semana: tirar 100 a 150 kcal. Caiu: subir 150 kcal. Evitar déficit prolongado.' },
+  waterL: '3 a 3,5 L', updatedAt: 0,
+};
+
+export const DIET_ELAINNE: DietPlan = {
+  name: 'Recomposição (52 a 53 kg)',
+  profile: { sex: 'F', age: 28, heightCm: 157, weightKg: 54, activity: 1.37, adjustKcal: 0, proteinPerKg: 2.6, fatPct: 27 },
+  training: { kcal: 1670, p: 140, c: 155, f: 50 }, rest: null, restSkip: [],
+  meals: [
+    M('cafe', 'Café da manhã', '07:00', '1 pão francês (50 g), 2 ovos mexidos, 20 g de mussarela e café sem açúcar', 366, 21, 29, 16.5, [
+      ['A', '2 fatias de pão de forma, 2 ovos mexidos e 20 g de mussarela', 346, 22], ['B', '130 g de cuscuz, 2 ovos mexidos e 20 g de mussarela', 363, 21],
+      ['C', '1 pão francês com 40 g de frango desfiado, 20 g de mussarela e 1 maçã', 336, 21], ['D', '130 g de cuscuz, 2 ovos e 30 g de queijo coalho', 397, 23]]),
+    M('lancheManha', 'Lanche da manhã', '10:00', '1 banana e 30 g de whey na água', 210, 24, 26, 1.5, [
+      ['A', '2 fatias de pão de forma com 60 g de frango desfiado', 225, 24], ['B', '2 ovos cozidos e 1 fruta', 206, 12], ['C', '170 g de iogurte grego natural e 1 maçã', 226, 15], ['D', '1 banana e 30 g de whey com 100 g de iogurte grego', 300, 33]]),
+    M('almoco', 'Almoço', '12:30', '120 g de peito de frango grelhado, 150 g de cuscuz e 1 colher de chá de azeite (+ brócolis, cenoura, ervilha ou milho)', 406, 42, 37.5, 9, [
+      ['A', '110 g de patinho grelhado e 130 g de cuscuz', 388, 43], ['B', '120 g de frango grelhado, 110 g de arroz cozido e 1 colher de chá de azeite', 377, 41],
+      ['C', '110 g de coxão mole cozido e 100 g de arroz cozido', 369, 38], ['D (1x por semana)', '100 g de picanha grelhada e 100 g de arroz cozido', 418, 31]]),
+    M('lancheTarde', 'Lanche da tarde (pré-treino)', '17:30', '2 fatias de pão de forma e 20 g de queijo do reino', 200, 10, 24.4, 7, [
+      ['A', '1 pão francês (50 g) com 20 g de mussarela', 216, 9], ['B', '1 banana e 100 g de iogurte grego natural', 189, 9], ['C', '2 fatias de pão de forma com 40 g de frango desfiado', 194, 17], ['D', '100 g de cuscuz e 1 ovo cozido', 188, 8]]),
+    M('jantar', 'Jantar (pós-treino)', '20:30', '100 g de patinho grelhado e 100 g de cuscuz (+ brócolis, cenoura, ervilha ou milho)', 332, 38, 25, 7.7, [
+      ['A', '120 g de peito de frango grelhado e 100 g de cuscuz', 304, 40], ['B', '100 g de patinho grelhado e 90 g de arroz cozido', 334, 38],
+      ['C', 'Omelete de 2 ovos com 80 g de frango desfiado e 100 g de cuscuz', 390, 40], ['D', '100 g de coxão mole cozido e 100 g de cuscuz', 332, 34], ['E (1x por semana)', '100 g de picanha grelhada e 100 g de cuscuz', 403, 31]]),
+    M('ceia', 'Ceia', '22:30', '30 g de queijo coalho e 1 maçã', 156, 7, 15, 7.5, [
+      ['A', '120 g de iogurte grego natural e 1 fruta', 176, 11], ['B', '20 g de mussarela e 1 maçã', 122, 5], ['C', '1 banana e 1 ovo cozido', 164, 6], ['D', '1 fatia de pão de forma com 20 g de queijo do reino', 135, 5]]),
+  ],
+  notes: [
+    'Meta provisória: ajustar após a bioimpedância de 23/12.',
+    'Pesos dos alimentos já prontos. Vegetais (25 a 70 kcal por porção de 80 a 100 g) não entram na conta.',
+    'Água: cerca de 2 litros por dia. Uma refeição livre por semana, sem compensar depois.',
+    'Trocar apenas uma refeição por vez, dentro do mesmo horário.',
+    'Restrições: sem feijão e sem verduras. Só brócolis, cenoura, ervilha e milho (80 a 100 g no almoço e no jantar).',
+    'Fibras: 2 a 3 frutas por dia.',
+  ],
+  subs: [
+    { theme: 'Carnes', text: 'Peito de frango, patinho e coxão mole, na mesma quantidade. Picanha (100 g tem cerca de 290 kcal) entra 1 vez por semana no lugar do patinho do jantar.' },
+    { theme: 'Carboidratos', text: '130 g de cuscuz equivalem a 1 pão francês e a cerca de 110 g de arroz cozido.' },
+    { theme: 'Queijos', text: '20 g de mussarela, de queijo do reino ou de coalho se equivalem nas calorias.' },
+    { theme: 'Sem ovo', text: 'Trocar por 60 g de frango desfiado com 20 g de queijo no café.' },
+    { theme: 'Sem whey', text: '1 sanduíche de 2 fatias de pão de forma com 60 g de frango desfiado, ou iogurte.' },
+  ],
+  rule: { kind: 'loss', text: 'Pesar 3x por semana, em jejum. Se a média não cair em 2 semanas, tirar 100 a 150 kcal (azeite e 20 g de queijo). Se cair mais de 0,5 kg por semana, subir 100 kcal.' },
+  waterL: '2 L', updatedAt: 0,
+};
+
+/* ---------- Modelo: cardio da Elainne (12 semanas) ---------- */
+const E_WED: [number, number, number, string?][] = [ // minutos, km/h, incl
+  [30, 5.5, 6], [30, 5.5, 6], [35, 6.0, 6], [25, 5.5, 6], [40, 6.0, 7], [40, 6.0, 7], [40, 6.0, 7], [28, 6.0, 7], [45, 6.0, 8], [45, 6.0, 8], [45, 6.0, 8], [30, 6.0, 7]];
+const E_SAT_CONT = [40, 40, 45, 30];
+const E_SAT_INT: [number, number, number][] = [[6, 8.0, 28], [7, 8.0, 31], [8, 8.0, 34], [5, 8.0, 25], [9, 8.5, 37], [10, 8.5, 40], [10, 8.5, 40], [6, 8.0, 28]];
+export const buildCardioElainne = (startDate: string): CardioPlan => {
+  const weeks: CardioWeek[] = [];
+  for (let i = 0; i < 12; i++) {
+    const n = i + 1;
+    const deload = [4, 8, 12].includes(n);
+    const w = E_WED[i];
+    const sessions: CardioSession[] = [{
+      id: `w${n}-qua`, dayOfWeek: 3, title: 'Cardio contínuo (esteira)', modality: 'Esteira', minutes: w[0], speedKmh: w[1], inclinePct: w[2],
+      detail: `${w[0]} min contínuos a ${String(w[1]).replace('.', ',')} km/h com ${w[2]}% de inclinação. Ritmo de conversa (115 a 135 bpm), sem segurar no corrimão, tronco alto.`,
+    }];
+    if (n <= 4) {
+      const m = E_SAT_CONT[i];
+      sessions.push({ id: `w${n}-sab`, dayOfWeek: 6, title: 'Cardio contínuo (esteira)', modality: 'Esteira', minutes: m, speedKmh: n === 3 ? 6.0 : 5.5, inclinePct: 6, detail: `${m} min contínuos a ${n === 3 ? '6,0' : '5,5'} km/h com 6% de inclinação.` });
+    } else {
+      const [reps, kmh, total] = E_SAT_INT[n - 5];
+      sessions.push({
+        id: `w${n}-sab`, dayOfWeek: 6, title: 'Cardio intervalado (esteira)', modality: 'Esteira', minutes: total, inclinePct: 3,
+        interval: { warmMin: 5, reps, workSec: 60, restSec: 120, workKmh: kmh, restKmh: 5.5, coolMin: 5 },
+        detail: `5 min de aquecimento, ${reps}x (1 min a ${String(kmh).replace('.', ',')} km/h + 2 min a 5,5 km/h) e 5 min de volta à calma. Inclinação 3%. Se não conseguir trotar, usar 6,5 km/h de caminhada rápida nos tiros.`,
+      });
+    }
+    weeks.push({ n, note: deload ? 'Semana de descarga (cerca de 30% menos)' : n === 1 ? 'Adaptação' : undefined, sessions });
+  }
+  return { name: 'Cardio 12 semanas (esteira)', startDate, weeks, extra: [], updatedAt: Date.now() };
+};
+
+/* ---------- Modelos: programas com prazos ---------- */
+const ms = (id: string, date: string, label: string, kind: Milestone['kind'], target?: string): Milestone => ({ id, date, label, kind, target });
+export const buildProgramGlaydson = (): Program => ({
+  key: 'glaydson', name: 'Preparação TAF Polícia Civil PE', objective: 'Corrida de 12 min com 2.300 m (mínimo 2.200 m), salto 1,95 m, barras 8 (pronada) e natação 50 m abaixo de 65 s.',
+  startDate: '2026-11-23', endDate: '2027-07-31', goalWeightKg: undefined, updatedAt: Date.now(),
+  phases: [
+    { name: '1. Base', start: '2026-11-23', end: '2026-12-20', goal: 'Base aeróbica e de força. Teste de 19/12: 2.183 m.' },
+    { name: '2. Construção', start: '2026-12-21', end: '2027-02-01', goal: 'Subir velocidade média; reteste de 12 min na semana 7.' },
+    { name: '3. Especificidade', start: '2027-02-01', end: '2027-02-28', goal: 'Ritmo de prova (10,8 a 11,5 km/h) e tiros longos.' },
+    { name: '4. Polimento', start: '2027-03-01', end: '2027-03-14', goal: 'Simulado completo e afinação.' },
+    { name: '5. Consolidação', start: '2027-03-15', end: '2027-05-30', goal: 'Manter 2.300 m, subir salto e barras, medir natação. Reteste a cada 4 semanas.' },
+    { name: '6. Reta final', start: '2027-05-31', end: '2027-07-31', goal: 'Simulados quinzenais, taper na última semana.' },
+  ],
+  milestones: [
+    ms('g1', '2027-01-04', 'Reteste corrida 12 min', 'teste', '≥ 2.200 m'),
+    ms('g2', '2027-01-18', 'Medidas e bioimpedância (4 semanas)', 'medida'),
+    ms('g3', '2027-02-01', 'Reavaliar salto, barras e corrida', 'teste', 'Corrida 2.250 m, salto 1,95 m'),
+    ms('g4', '2027-03-01', 'Simulado completo do TAF', 'teste', 'Corrida 2.300 m, salto, barras, natação'),
+    ms('g5', '2027-03-14', 'Fim do ciclo de 16 semanas: medidas e metas', 'medida'),
+    ms('g6', '2027-04-12', 'Reteste corrida 12 min', 'teste', '≥ 2.300 m'),
+    ms('g7', '2027-05-10', 'Reteste corrida 12 min + medidas', 'teste', '≥ 2.300 m'),
+    ms('g8', '2027-06-07', 'Simulado completo do TAF', 'teste', 'Todas as provas'),
+    ms('g9', '2027-07-05', 'Último simulado (taper depois)', 'teste', 'Todas as provas'),
+    ms('g10', '2027-07-31', 'Prova do TAF', 'prova'),
+  ],
+});
+export const buildProgramElainne = (startDate: string): Program => {
+  const w = (n: number) => addDays(startDate, (n - 1) * 7);
+  return {
+    key: 'elainne', name: 'Recomposição corporal 12 semanas', objective: 'Chegar a cerca de 52 a 53 kg com mais massa magra: força 4x por semana, cardio 2x e dieta de 1.670 kcal.',
+    startDate, endDate: addDays(startDate, 12 * 7 - 1), goalWeightKg: 52.5, updatedAt: Date.now(),
+    phases: [
+      { name: 'Semanas 1 a 4: adaptação', start: w(1), end: addDays(w(5), -1), goal: 'Aprender os movimentos, 2 séries na semana 1; semana 4 de descarga.' },
+      { name: 'Semanas 5 a 8: progressão', start: w(5), end: addDays(w(9), -1), goal: 'Cardio intervalado aos sábados; semana 8 de descarga.' },
+      { name: 'Semanas 9 a 12: consolidação', start: w(9), end: addDays(w(13), -1), goal: 'Maior volume de cardio; semana 12 de descarga e reavaliação final.' },
+    ],
+    milestones: [
+      ms('e0', '2026-12-23', 'Bioimpedância inicial: ajustar meta de kcal', 'medida'),
+      ms('e1', addDays(w(4), 6), 'Medidas e fotos (semana 4)', 'medida'),
+      ms('e2', addDays(w(8), 6), 'Medidas e fotos (semana 8)', 'medida'),
+      ms('e3', addDays(w(12), 6), 'Medidas, fotos e bioimpedância finais', 'medida', '≈ 52 a 53 kg'),
+    ],
+  };
+};
