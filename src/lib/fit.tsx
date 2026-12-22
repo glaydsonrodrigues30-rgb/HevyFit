@@ -91,21 +91,29 @@ export const weeklyMeans = (weights: WeightEntry[]): WeekMean[] => {
   [...by.keys()].sort().forEach(k => {
     const arr = by.get(k)!;
     const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
-    out.push({ weekStart: k, mean, count: arr.length, delta: out.length ? mean - out[out.length - 1].mean : null });
+    const prev = out[out.length - 1];
+    out.push({ weekStart: k, mean, count: arr.length, delta: prev && daysBetween(prev.weekStart, k) === 7 ? mean - prev.mean : null });
   });
   return out;
 };
+const br = (n: number) => n.toFixed(2).replace('.', ',');
 export const suggestAdjust = (means: WeekMean[], rule: AdjustRule): { delta: number; msg: string } => {
-  if (means.length < 2) return { delta: 0, msg: 'Faltam dados: registre 3 pesagens por semana, em jejum, por pelo menos 2 semanas.' };
   const last = means[means.length - 1];
-  const d = last.delta ?? 0;
+  if (!last) return { delta: 0, msg: 'Sem pesagens. Registre 3 pesagens por semana, em jejum.' };
+  const age = daysBetween(last.weekStart, todayISO());
+  if (age > 13) return { delta: 0, msg: `Última semana com pesagem: ${fmtShort(last.weekStart)}. Faça 3 pesagens em jejum nesta semana para recalcular o ajuste.` };
+  const prev = means[means.length - 2];
+  const ok = (m?: WeekMean) => !!m && m.count >= 2;
+  if (!ok(last) || !ok(prev) || last.delta == null) return { delta: 0, msg: 'Para ajustar, preciso de 2 semanas seguidas com pelo menos 2 pesagens cada (ideal: 3).' };
+  const d = last.delta;
   if (rule.kind === 'recomp') {
-    if (d > 0.3) return { delta: -125, msg: `Média subiu ${d.toFixed(2)} kg na semana. Tirar 100 a 150 kcal (carboidrato do lanche da noite).` };
-    if (d < 0) return { delta: 150, msg: `Média caiu ${Math.abs(d).toFixed(2)} kg. Subir cerca de 150 kcal e evitar déficit prolongado.` };
+    if (d > 0.3) return { delta: -125, msg: `Média subiu ${br(d)} kg na semana. Tirar 100 a 150 kcal (carboidrato do lanche da noite).` };
+    if (d < 0) return { delta: 150, msg: `Média caiu ${br(Math.abs(d))} kg. Subir cerca de 150 kcal e evitar déficit prolongado.` };
     return { delta: 0, msg: 'Peso estável (variação até +0,3 kg). Manter as calorias.' };
   }
-  if (d < -0.5) return { delta: 100, msg: `Perda de ${Math.abs(d).toFixed(2)} kg na semana é rápida demais. Subir cerca de 100 kcal.` };
-  if (means.length >= 3 && last.mean >= means[means.length - 3].mean) return { delta: -125, msg: 'A média não caiu em 2 semanas. Tirar 100 a 150 kcal (azeite e 20 g de queijo) ou subir 5 a 10 min de cardio.' };
+  if (d < -0.5) return { delta: 100, msg: `Perda de ${br(Math.abs(d))} kg na semana é rápida demais. Subir cerca de 100 kcal.` };
+  const p2 = means[means.length - 3];
+  if (ok(p2) && prev.delta != null && last.mean >= p2.mean) return { delta: -125, msg: 'A média não caiu em 2 semanas. Tirar 100 a 150 kcal (azeite e 20 g de queijo) ou subir 5 a 10 min de cardio.' };
   return { delta: 0, msg: 'Ritmo adequado. Manter o plano.' };
 };
 

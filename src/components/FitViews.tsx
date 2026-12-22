@@ -314,6 +314,7 @@ export function DietView({ weightHistory }: { weightHistory: WeightEntry[] }) {
         {macroRow('Proteína', eaten.p, tgt.p, '#34D399')}
         {macroRow('Carboidrato', eaten.c, tgt.c, '#F59E0B')}
         {macroRow('Gordura', eaten.f, tgt.f, '#60A5FA')}
+        {Object.keys(picks).some(k => picks[k]) && <div className="text-[12px] text-[#F59E0B]">Refeições trocadas contam só calorias e proteína; carboidrato e gordura seguem a refeição base.</div>}
         <div className="text-[12px] text-[#6B7280]">Plano do dia: {planned.kcal} kcal, {planned.p} g P, {planned.c} g C, {planned.f} g G. Água: {diet.waterL}.</div>
       </div>
 
