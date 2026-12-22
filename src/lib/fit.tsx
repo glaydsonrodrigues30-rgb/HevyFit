@@ -355,59 +355,76 @@ export const buildRoutinesElainne = (): WorkoutRoutine[] => [
     ['el_abducao_cabo', 3, '15', 60], ['calf_raises', 3, '15', 60], ['el_abd_polia', 3, '12-15', 60]]),
 ];
 
-/* ---------- Modelo: musculação do Glaydson (plano híbrido TAF, planilha) ---------- */
+/* ---------- Modelo: musculação do Glaydson (plano híbrido TAF, planilha nova: musculação de manhã todo dia, corrida à tarde/noite) ---------- */
 type GRow = [string, string, string, string, Exercise['category'], number, string, number, number];
 const GX = (r: GRow): Exercise => ({ id: r[0], name: r[1], targetMuscle: r[2], equipment: r[3], category: r[4] });
 const GE: Record<string, GRow> = {
-  elev_polia: ['hx_elev_polia', 'Elevação lateral na polia baixa', 'Ombros', 'Cabo', 'Hipertrofia', 4, '12-15', 60, 13],
-  sup_inc: ['hx_sup_inc', 'Supino inclinado com halteres', 'Peito', 'Halteres', 'Hipertrofia', 3, '8-10', 90, 20],
+  // Segunda: Push
+  elev_polia: ['hx_elev_polia', 'Elevação lateral na polia baixa', 'Ombros', 'Cabo', 'Hipertrofia', 4, '10-15', 60, 13],
+  sup_inc: ['hx_sup_inc', 'Supino inclinado com halteres (30°)', 'Peito', 'Halteres', 'Hipertrofia', 4, '6-10', 90, 20],
   desenv: ['hx_desenv', 'Desenvolvimento com halteres sentado', 'Ombros', 'Halteres', 'Hipertrofia', 3, '8-10', 90, 13.5],
   voador: ['hx_voador', 'Peck deck (voador)', 'Peito', 'Máquina', 'Hipertrofia', 3, '12-15', 60, 35],
-  elev_halt: ['hx_elev_halt', 'Elevação lateral com halter', 'Ombros', 'Halteres', 'Hipertrofia', 3, '15-20', 45, 10],
+  elev_halt: ['hx_elev_halt', 'Elevação lateral com halter', 'Ombros', 'Halteres', 'Hipertrofia', 2, '15-20', 45, 10],
   tri_polia: ['hx_tri_polia', 'Tríceps na polia alta', 'Tríceps', 'Cabo', 'Hipertrofia', 3, '10-12', 60, 15],
-  barra_leve: ['hx_barra_leve', 'Barra fixa pronada leve (técnica)', 'Costas', 'Peso corporal', 'Calistenia', 3, '3 antes da falha', 90, 0],
+  barra_leve: ['hx_barra_leve', 'Barra fixa pronada leve (técnica)', 'Costas', 'Peso corporal', 'Calistenia', 3, 'parar 3 antes da falha', 90, 0],
+  salto_tec: ['hx_salto_tec', 'Salto técnico a 80%', 'Pernas', 'Peso corporal', 'Calistenia', 3, '3', 60, 0],
+  pogo: ['hx_pogo', 'Pogo (pliometria reativa)', 'Panturrilhas', 'Peso corporal', 'Calistenia', 3, '10', 45, 0],
+  // Terça: Pull
+  barra_pron: ['hx_barra_pron', 'Barra fixa pronada (execução do edital)', 'Costas', 'Peso corporal', 'Calistenia', 4, '6-8', 120, 0],
+  remada: ['hx_remada', 'Remada baixa na polia', 'Costas', 'Cabo', 'Hipertrofia', 3, '10-12', 90, 0],
+  puxada: ['hx_puxada', 'Puxada na polia alta, pegada neutra', 'Costas', 'Cabo', 'Hipertrofia', 3, '10-12', 90, 0],
+  cruc_inv: ['hx_cruc_inv', 'Crucifixo inverso no peck deck', 'Ombro posterior', 'Máquina', 'Hipertrofia', 4, '12-15', 60, 0],
+  face: ['hx_face', 'Face pull na polia', 'Ombro posterior', 'Cabo', 'Hipertrofia', 3, '15', 60, 0],
+  encolh: ['hx_encolh', 'Encolhimento com halteres', 'Trapézio', 'Halteres', 'Hipertrofia', 3, '12-15', 60, 16],
+  rosca: ['hx_rosca', 'Rosca direta', 'Bíceps', 'Barra', 'Hipertrofia', 3, '8-12', 60, 13.5],
+  // Quarta: Pernas e salto
+  salto: ['hx_salto', 'Salto horizontal máximo', 'Pernas', 'Peso corporal', 'Calistenia', 5, '3', 90, 0],
+  stepup: ['hx_stepup', 'Agachamento com halteres ou step-up no banco', 'Pernas', 'Halteres', 'Hipertrofia', 3, '8-10 por perna', 90, 0],
+  rdl: ['hx_rdl', 'Levantamento terra romeno', 'Posterior de coxa', 'Barra', 'Força', 3, '8-10', 120, 16],
+  hip: ['hx_hip', 'Elevação pélvica com barra', 'Glúteos', 'Barra', 'Hipertrofia', 3, '8-12', 90, 16],
+  flexora: ['hx_flexora', 'Mesa flexora', 'Posterior de coxa', 'Máquina', 'Hipertrofia', 3, '10-12', 60, 10],
+  extensora: ['hx_extensora', 'Cadeira extensora', 'Quadríceps', 'Máquina', 'Hipertrofia', 2, '12-15', 60, 35],
+  pant: ['hx_pant', 'Panturrilha em pé unilateral', 'Panturrilhas', 'Halteres', 'Hipertrofia', 4, '12-15', 60, 16],
+  // Quinta: Ombros
+  elev_sent: ['hx_elev_sent', 'Elevação lateral sentado com halteres', 'Ombros', 'Halteres', 'Hipertrofia', 4, '12-20', 60, 8],
+  elev_cabo_uni: ['hx_elev_cabo_uni', 'Elevação lateral unilateral no cabo', 'Ombros', 'Cabo', 'Hipertrofia', 3, '12-15', 60, 0],
+  remada_alta: ['hx_remada_alta', 'Remada alta com barra, pegada aberta', 'Ombros', 'Barra', 'Hipertrofia', 3, '10-12', 90, 0],
+  cruc_cabo: ['hx_cruc_cabo', 'Crucifixo inverso no cabo', 'Ombro posterior', 'Cabo', 'Hipertrofia', 3, '15', 60, 0],
+  rosca_inv: ['hx_rosca_inv', 'Rosca inversa', 'Antebraço', 'Barra', 'Hipertrofia', 2, '12-15', 45, 0],
+  // Sexta: Upper B
+  barra_sup: ['hx_barra_sup', 'Barra fixa supinada', 'Costas', 'Peso corporal', 'Calistenia', 4, '6-8', 120, 0],
+  sup_halt: ['hx_sup_halt', 'Supino com halteres', 'Peito', 'Halteres', 'Hipertrofia', 3, '8-12', 90, 0],
+  elev_cabo: ['hx_elev_cabo', 'Elevação lateral no cabo', 'Ombros', 'Cabo', 'Hipertrofia', 3, '12-15', 60, 0],
+  remada_uni: ['hx_remada_uni', 'Remada unilateral com halter', 'Costas', 'Halteres', 'Hipertrofia', 3, '10', 90, 20],
+  voador2: ['hx_voador2', 'Peck deck (voador), pouco volume', 'Peito', 'Máquina', 'Hipertrofia', 2, '12-15', 60, 30],
+  flexora_leve: ['hx_flexora_leve', 'Mesa flexora (carga leve)', 'Posterior de coxa', 'Máquina', 'Hipertrofia', 3, '10-12', 60, 0],
+  ponte: ['hx_ponte', 'Ponte de glúteo', 'Glúteos', 'Peso corporal', 'Calistenia', 3, '12-15', 45, 0],
+  // Sábado: Braços e core
+  ss1: ['hx_ss1', 'Rosca direta + tríceps na polia alta (superset)', 'Braços', 'Barra e cabo', 'Hipertrofia', 4, '8-12 e 10-12', 90, 0],
+  ss2: ['hx_ss2', 'Rosca inclinada + tríceps francês (superset)', 'Braços', 'Halteres', 'Hipertrofia', 3, '10-12 cada', 75, 0],
+  ss3: ['hx_ss3', 'Rosca martelo + extensão de tríceps no cabo unilateral (superset)', 'Braços', 'Halteres e cabo', 'Hipertrofia', 3, '12-15 cada', 60, 0],
+  mobil: ['hx_mobil', 'Mobilidade (torácica, quadril sem forçar a virilha, glúteo)', 'Corpo todo', 'Peso corporal', 'Calistenia', 1, '15 min', 0, 0],
+  // Circuito abdominal (seg, qua, sex, sáb) e postura (diário)
   prancha: ['hx_prancha', 'Prancha', 'Abdômen', 'Peso corporal', 'Calistenia', 3, '30-45 s', 45, 0],
   dead_bug: ['hx_dead_bug', 'Dead bug', 'Abdômen', 'Peso corporal', 'Calistenia', 3, '8 por lado', 45, 0],
   pallof: ['hx_pallof', 'Pallof press no cabo', 'Abdômen', 'Cabo', 'Hipertrofia', 3, '12 por lado', 45, 10],
   abd_polia: ['hx_abd_polia', 'Abdominal na polia (ajoelhado)', 'Abdômen', 'Cabo', 'Hipertrofia', 3, '12-15', 45, 30],
   reverse: ['hx_reverse', 'Reverse crunch', 'Abdômen', 'Peso corporal', 'Calistenia', 3, '12-15', 45, 0],
-  pogo: ['hx_pogo', 'Pogo (pliometria reativa)', 'Panturrilhas', 'Peso corporal', 'Calistenia', 3, '10', 45, 0],
-  salto: ['hx_salto', 'Salto horizontal máximo', 'Pernas', 'Peso corporal', 'Calistenia', 5, '3', 90, 0],
-  rdl: ['hx_rdl', 'Levantamento terra romeno', 'Posterior de coxa', 'Barra', 'Força', 4, '8-10', 120, 16],
-  stepup: ['hx_stepup', 'Step-up no banco com halteres', 'Pernas', 'Halteres', 'Hipertrofia', 3, '8-10 por perna', 90, 0],
-  hip: ['hx_hip', 'Elevação pélvica com barra', 'Glúteos', 'Barra', 'Hipertrofia', 3, '8-12', 90, 16],
-  flexora: ['hx_flexora', 'Mesa flexora', 'Posterior de coxa', 'Máquina', 'Hipertrofia', 3, '10-12', 60, 10],
-  pant: ['hx_pant', 'Panturrilha em pé unilateral', 'Panturrilhas', 'Halteres', 'Hipertrofia', 4, '12-15', 60, 16],
-  pr_lat: ['hx_pr_lat', 'Prancha lateral', 'Abdômen', 'Peso corporal', 'Calistenia', 3, '30 s', 45, 0],
-  barra_pron: ['hx_barra_pron', 'Barra fixa pronada (execução do edital)', 'Costas', 'Peso corporal', 'Calistenia', 4, '6-8', 120, 0],
-  puxada: ['hx_puxada', 'Puxada na polia alta, pegada neutra', 'Costas', 'Cabo', 'Hipertrofia', 3, '10-12', 90, 0],
-  remada: ['hx_remada', 'Remada baixa na polia', 'Costas', 'Cabo', 'Hipertrofia', 3, '10-12', 90, 0],
-  cruc_inv: ['hx_cruc_inv', 'Crucifixo inverso no peck deck', 'Ombro posterior', 'Máquina', 'Hipertrofia', 4, '12-15', 60, 0],
-  face: ['hx_face', 'Face pull na polia', 'Ombro posterior', 'Cabo', 'Hipertrofia', 3, '15', 60, 0],
-  encolh: ['hx_encolh', 'Encolhimento com halteres', 'Trapézio', 'Halteres', 'Hipertrofia', 3, '12-15', 60, 16],
-  rosca: ['hx_rosca', 'Rosca direta', 'Bíceps', 'Barra', 'Hipertrofia', 3, '8-12', 60, 13.5],
-  elev_sent: ['hx_elev_sent', 'Elevação lateral sentado com halteres', 'Ombros', 'Halteres', 'Hipertrofia', 4, '12-20', 60, 8],
-  barra_sup: ['hx_barra_sup', 'Barra fixa supinada', 'Costas', 'Peso corporal', 'Calistenia', 3, '6-8', 120, 0],
-  remada_alta: ['hx_remada_alta', 'Remada alta com barra, pegada aberta', 'Ombros', 'Barra', 'Hipertrofia', 3, '10-12', 90, 0],
-  sup_halt: ['hx_sup_halt', 'Supino com halteres', 'Peito', 'Halteres', 'Hipertrofia', 2, '10-12', 90, 0],
-  cruc_cabo: ['hx_cruc_cabo', 'Crucifixo inverso no cabo', 'Ombro posterior', 'Cabo', 'Hipertrofia', 3, '15', 60, 0],
-  superset: ['hx_superset', 'Rosca martelo + tríceps na polia (superset)', 'Braços', 'Halteres e cabo', 'Hipertrofia', 3, '10-12', 60, 13],
-  salto_tec: ['hx_salto_tec', 'Salto técnico a 80%', 'Pernas', 'Peso corporal', 'Calistenia', 3, '3', 60, 0],
-  mobil: ['hx_mobil', 'Mobilidade (torácica, quadril sem forçar a virilha, glúteo)', 'Corpo todo', 'Peso corporal', 'Calistenia', 1, '15 min', 0, 0],
   postura: ['hx_postura', 'Postura (chin tucks, wall angels, ponte, flexor de quadril)', 'Corpo todo', 'Peso corporal', 'Calistenia', 1, '10 min', 0, 0],
 };
 export const GLAYDSON_EXERCISES: Exercise[] = Object.values(GE).map(GX);
-const gItem = (k: string, sets?: number) => {
+const gItem = (k: string) => {
   const r = GE[k];
-  return { exerciseId: r[0], sets: Array.from({ length: sets ?? r[5] }, () => ({ weight: r[8], reps: r[6], type: 'Trabalho' as const })), restTimer: r[7] };
+  return { exerciseId: r[0], sets: Array.from({ length: r[5] }, () => ({ weight: r[8], reps: r[6], type: 'Trabalho' as const })), restTimer: r[7] };
 };
 const ABS = ['prancha', 'dead_bug', 'pallof', 'abd_polia', 'reverse'];
 export const buildRoutinesGlaydson = (): WorkoutRoutine[] => [
-  { id: 'hx_push', name: 'Push A', description: 'Segunda: ombro lateral, peito e tríceps. Barra leve no fim.', dayOfWeek: 1, exercises: ['elev_polia', 'sup_inc', 'desenv', 'voador', 'elev_halt', 'tri_polia', 'barra_leve'].map(k => gItem(k)) },
-  { id: 'hx_ter', name: 'Pogo + Abdômen', description: 'Extra da terça (dia sem musculação): pogo antes da corrida Q1 e circuito abdominal depois.', dayOfWeek: null, exercises: ['pogo', ...ABS].map(k => gItem(k)) },
-  { id: 'hx_pernas', name: 'Pernas + Salto', description: 'Quarta: salto máximo primeiro, depois pernas e glúteos.', dayOfWeek: 3, exercises: ['salto', 'rdl', 'stepup', 'hip', 'flexora', 'pant', 'pr_lat'].map(k => gItem(k)) },
-  { id: 'hx_pull', name: 'Pull A', description: 'Quinta: corrida leve antes, depois costas e ombro posterior.', dayOfWeek: 4, exercises: ['barra_pron', 'puxada', 'remada', 'cruc_inv', 'face', 'encolh', 'rosca'].map(k => gItem(k)) },
-  { id: 'hx_upper_b', name: 'Upper B', description: 'Sexta: ombro lateral, barra supinada e braços. Sem salto máximo.', dayOfWeek: 5, exercises: ['elev_sent', 'barra_sup', 'remada_alta', 'sup_halt', 'cruc_cabo', 'superset', 'salto_tec'].map(k => gItem(k)) },
-  { id: 'hx_abs', name: 'Abdômen 10 min', description: 'Circuito abdominal da segunda e da sexta.', dayOfWeek: null, exercises: ABS.map(k => gItem(k)) },
-  { id: 'hx_mob', name: 'Mobilidade e Postura', description: 'Sábado: 15 min de mobilidade. Postura todos os dias, 10 min.', dayOfWeek: 6, exercises: ['mobil', 'postura'].map(k => gItem(k)) },
+  { id: 'hx_push', name: 'Push', description: 'Segunda, de manhã: peito e ombro lateral. Sem corrida hoje.', dayOfWeek: 1, exercises: ['elev_polia', 'sup_inc', 'desenv', 'voador', 'elev_halt', 'tri_polia', 'barra_leve', 'salto_tec', 'pogo'].map(gItem) },
+  { id: 'hx_pull', name: 'Pull', description: 'Terça, de manhã: dorsal, ombro posterior e bíceps. À tarde ou à noite: corrida Q1.', dayOfWeek: 2, exercises: ['barra_pron', 'remada', 'puxada', 'cruc_inv', 'face', 'encolh', 'rosca'].map(gItem) },
+  { id: 'hx_pernas', name: 'Pernas e Salto', description: 'Quarta, de manhã: salto máximo e pernas. Sem corrida hoje.', dayOfWeek: 3, exercises: ['salto', 'stepup', 'rdl', 'hip', 'flexora', 'extensora', 'pant'].map(gItem) },
+  { id: 'hx_ombros', name: 'Ombros', description: 'Quinta, de manhã: sessão curta de ombros. À tarde ou à noite: corrida leve 25 min.', dayOfWeek: 4, exercises: ['elev_sent', 'elev_cabo_uni', 'remada_alta', 'cruc_cabo', 'rosca_inv'].map(gItem) },
+  { id: 'hx_upper_b', name: 'Upper B', description: 'Sexta, de manhã: barra supinada, costas e posterior leve. Sem salto máximo.', dayOfWeek: 5, exercises: ['barra_sup', 'sup_halt', 'elev_cabo', 'remada_uni', 'voador2', 'flexora_leve', 'ponte', 'salto_tec'].map(gItem) },
+  { id: 'hx_bracos', name: 'Braços e Core', description: 'Sábado, de manhã: braços em supersets e mobilidade. À tarde ou à noite: corrida Q2.', dayOfWeek: 6, exercises: ['ss1', 'ss2', 'ss3', 'mobil'].map(gItem) },
+  { id: 'hx_abs', name: 'Circuito abdominal', description: '8 a 10 min. Segunda, quarta, sexta e sábado, no fim do treino.', dayOfWeek: null, exercises: ABS.map(gItem) },
+  { id: 'hx_postura', name: 'Postura 10 min', description: 'Todos os dias: corretivo de ombro projetado, cabeça anteriorizada e lordose.', dayOfWeek: null, exercises: ['postura'].map(gItem) },
 ];
