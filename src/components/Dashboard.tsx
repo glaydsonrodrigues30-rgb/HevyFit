@@ -424,17 +424,17 @@ export default function Dashboard({
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-medium text-[#9AA1AD] flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 stroke-[1.75]" />
-                Dia de descanso
+                Sem musculação hoje
               </span>
-              <span className="text-[12px] text-[#6B7280]">Recuperação</span>
+              <span className="text-[12px] text-[#6B7280]">Conforme a planilha</span>
             </div>
 
             <div>
               <h3 className="text-[20px] font-semibold text-[#F2F3F5] tracking-tight">
-                Recuperação também é treino
+                Hoje não tem treino de peso
               </h3>
               <p className="text-[14px] text-[#9AA1AD] mt-0.5">
-                Aproveite para dormir bem, hidratar-se e restaurar as fibras musculares para a semana.
+                Foque na corrida do dia, se houver. Pogo e abdômen entram como extras avulsos, só se você quiser registrar.
               </p>
             </div>
 

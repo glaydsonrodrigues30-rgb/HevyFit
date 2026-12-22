@@ -404,7 +404,7 @@ const gItem = (k: string, sets?: number) => {
 const ABS = ['prancha', 'dead_bug', 'pallof', 'abd_polia', 'reverse'];
 export const buildRoutinesGlaydson = (): WorkoutRoutine[] => [
   { id: 'hx_push', name: 'Push A', description: 'Segunda: ombro lateral, peito e tríceps. Barra leve no fim.', dayOfWeek: 1, exercises: ['elev_polia', 'sup_inc', 'desenv', 'voador', 'elev_halt', 'tri_polia', 'barra_leve'].map(k => gItem(k)) },
-  { id: 'hx_ter', name: 'Pogo + Abdômen', description: 'Terça: pogo antes da corrida Q1 e circuito abdominal depois.', dayOfWeek: 2, exercises: ['pogo', ...ABS].map(k => gItem(k)) },
+  { id: 'hx_ter', name: 'Pogo + Abdômen', description: 'Extra da terça (dia sem musculação): pogo antes da corrida Q1 e circuito abdominal depois.', dayOfWeek: null, exercises: ['pogo', ...ABS].map(k => gItem(k)) },
   { id: 'hx_pernas', name: 'Pernas + Salto', description: 'Quarta: salto máximo primeiro, depois pernas e glúteos.', dayOfWeek: 3, exercises: ['salto', 'rdl', 'stepup', 'hip', 'flexora', 'pant', 'pr_lat'].map(k => gItem(k)) },
   { id: 'hx_pull', name: 'Pull A', description: 'Quinta: corrida leve antes, depois costas e ombro posterior.', dayOfWeek: 4, exercises: ['barra_pron', 'puxada', 'remada', 'cruc_inv', 'face', 'encolh', 'rosca'].map(k => gItem(k)) },
   { id: 'hx_upper_b', name: 'Upper B', description: 'Sexta: ombro lateral, barra supinada e braços. Sem salto máximo.', dayOfWeek: 5, exercises: ['elev_sent', 'barra_sup', 'remada_alta', 'sup_halt', 'cruc_cabo', 'superset', 'salto_tec'].map(k => gItem(k)) },
