@@ -18,7 +18,10 @@ import {
   ExternalLink,
   Copy,
   Check,
-  RefreshCw
+  RefreshCw,
+  Utensils,
+  TrendingUp,
+  Target
 } from 'lucide-react';
 import {
   auth,
@@ -382,18 +385,75 @@ export default function Login({ onLoginSuccess, onContinueOffline }: LoginProps)
     }
   };
 
+  const daysToTaf = Math.max(0, Math.ceil((new Date('2027-07-31T00:00:00').getTime() - Date.now()) / 86400000));
+
   return (
-    <div className="min-h-screen bg-[#0E0F13] text-[#F2F3F5] flex flex-col justify-center items-center p-4 relative overflow-hidden font-sans select-none">
-      
-      {/* Background Subtle Gradient Glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] bg-[#7C6CFF]/10 rounded-full blur-[140px] pointer-events-none" />
+    <div className="min-h-screen bg-[#04060C] text-[#F2F3F5] flex flex-col lg:flex-row justify-center items-center gap-6 lg:gap-16 px-4 py-8 sm:p-8 relative overflow-hidden font-sans select-none">
+
+      {/* Fundo HUD: brilhos, anéis e grade */}
+      <div className="absolute -top-40 -left-32 w-[520px] h-[520px] bg-[#22D3EE]/15 rounded-full blur-[150px] pointer-events-none" />
+      <div className="absolute -bottom-48 -right-32 w-[560px] h-[560px] bg-[#8B7BFF]/20 rounded-full blur-[160px] pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[900px] rounded-full border border-[#22D3EE]/10 pointer-events-none hidden lg:block" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[640px] rounded-full border border-dashed border-[#8B7BFF]/15 pointer-events-none hidden lg:block animate-[spin_90s_linear_infinite]" />
+
+      {/* Painel de apresentação */}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="relative z-10 w-full max-w-sm lg:max-w-lg text-center lg:text-left"
+      >
+        <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 text-[#22D3EE] text-[12px] font-medium mb-5">
+          <Sparkles className="w-3.5 h-3.5" /> Treino híbrido para o TAF
+        </div>
+        <h2 className="hidden lg:block text-[44px] leading-[1.05] font-bold tracking-tight">
+          Treine com plano.<br />
+          <span className="bg-gradient-to-r from-[#22D3EE] to-[#8B7BFF] bg-clip-text text-transparent">Chegue pronto na prova.</span>
+        </h2>
+        <p className="hidden lg:block text-[15px] text-[#9AA1AD] mt-4 max-w-md">
+          Musculação, corrida, dieta e evolução em um só lugar, com metas, prazos e ajustes semanais.
+        </p>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mt-2 lg:mt-8">
+          {[
+            { icon: Dumbbell, t: 'Musculação', d: 'Treinos do dia e cargas' },
+            { icon: Activity, t: 'Corrida TAF', d: 'Tiros, progressivos e retestes' },
+            { icon: Utensils, t: 'Dieta e macros', d: 'Calculadora e cardápio' },
+            { icon: TrendingUp, t: 'Evolução', d: 'Peso, medidas e metas' },
+          ].map(({ icon: Icon, t, d }) => (
+            <div key={t} className="flex items-center gap-2.5 p-3 rounded-[14px] border border-[#22D3EE]/15 bg-[#0B1220]/70 backdrop-blur text-left">
+              <div className="w-9 h-9 shrink-0 rounded-[10px] bg-gradient-to-br from-[#22D3EE]/25 to-[#8B7BFF]/25 flex items-center justify-center text-[#22D3EE]">
+                <Icon className="w-[18px] h-[18px]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold leading-tight truncate">{t}</div>
+                <div className="text-[11px] text-[#6B7280] leading-tight mt-0.5 line-clamp-1">{d}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 sm:mt-4 flex items-center justify-between gap-3 p-3.5 rounded-[14px] border border-[#8B7BFF]/25 bg-gradient-to-r from-[#22D3EE]/10 to-[#8B7BFF]/10">
+          <div className="flex items-center gap-2.5 text-left">
+            <Target className="w-5 h-5 text-[#22D3EE] shrink-0" />
+            <div>
+              <div className="text-[12px] text-[#9AA1AD] leading-tight">Contagem até o TAF</div>
+              <div className="text-[11px] text-[#6B7280] leading-tight">31/07/2027</div>
+            </div>
+          </div>
+          <div className="text-right">
+            <span className="text-[26px] font-bold tabular-nums leading-none text-[#F2F3F5]">{daysToTaf}</span>
+            <span className="text-[12px] text-[#9AA1AD] ml-1">dias</span>
+          </div>
+        </div>
+      </motion.div>
 
       <motion.div
         id="login-container-card"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-sm bg-[#15171C] border border-[rgba(255,255,255,0.08)] rounded-[24px] p-6 sm:p-7 shadow-2xl relative z-10 flex flex-col items-center"
+        className="w-full max-w-sm lg:max-w-md bg-[#15171C] border border-[rgba(255,255,255,0.08)] rounded-[24px] p-6 sm:p-7 shadow-2xl relative z-10 flex flex-col items-center"
       >
         
         {/* Brand Icon Header */}

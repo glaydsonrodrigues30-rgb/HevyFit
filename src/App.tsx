@@ -302,6 +302,11 @@ export default function App() {
 
   // Workout complete splash celebration metrics
   const [showCelebration, setShowCelebration] = useState(false);
+  useEffect(() => {
+    if (!showCelebration) return;
+    const t = setTimeout(() => { setShowCelebration(false); setLastFinishedWorkoutStats(null); }, 3500);
+    return () => clearTimeout(t);
+  }, [showCelebration]);
   const [lastFinishedWorkoutStats, setLastFinishedWorkoutStats] = useState<{
     name: string;
     durationMins: number;
@@ -640,19 +645,6 @@ export default function App() {
     setHistory(updatedHistory);
     if (activeSaveTimer.current) { clearTimeout(activeSaveTimer.current); activeSaveTimer.current = null; }
 
-    // Save to Firestore if user is authenticated
-    if (currentUser && auth.currentUser) {
-      try {
-        await setDoc(doc(db, 'users', currentUser.uid), {
-          workouts: updatedHistory,
-          history: updatedHistory,
-          activeWorkout: null
-        }, { merge: true });
-      } catch (error) {
-        console.error('Error saving workout history to Firebase:', error);
-      }
-    }
-
     // Calculate details for finished display celebration
     const durationMins = Math.round(durationMs / 60000);
     const setsCompletedCount = exercisesProcessed.reduce((acc, curr) => acc + curr.sets.length, 0);
@@ -667,12 +659,17 @@ export default function App() {
       sets: setsCompletedCount
     });
 
-    // Clear active container
     setActiveWorkout(null);
     setShowCelebration(true);
+    setActiveTab('dashboard');
 
-    // Navigate to history logs
-    setActiveTab('historico');
+    if (currentUser && auth.currentUser) {
+      setDoc(doc(db, 'users', currentUser.uid), {
+        workouts: updatedHistory,
+        history: updatedHistory,
+        activeWorkout: null
+      }, { merge: true }).catch((error) => console.error('Error saving workout history to Firebase:', error));
+    }
   };
 
   // Workout History Edition Handlers
@@ -2028,60 +2025,26 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* FULL SCREEN CELEBRATION MODAL ON SUCCESSFUL FINISH */}
+      {/* AVISO RAPIDO DE TREINO CONCLUIDO */}
       <AnimatePresence>
         {showCelebration && lastFinishedWorkoutStats && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm overflow-hidden align-middle">
-            <motion.div
-              id="celebration-box"
-              initial={{ opacity: 0, scale: 0.9, y: 30 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="w-full max-w-sm text-center relative p-8 bg-[#15171C] border border-[rgba(255,255,255,0.08)] rounded-[24px] shadow-2xl relative"
-            >
-              <div className="absolute top-0 inset-x-0 flex justify-center -translate-y-12">
-                <div className="w-22 h-22 bg-gradient-to-br from-[#7C6CFF] to-[#6A5BF0] rounded-full flex items-center justify-center text-white font-bold border-6 border-[#15171C] shadow-xl shadow-[#7C6CFF]/30">
-                  <Trophy className="w-9 h-9 animate-bounce" />
-                </div>
+          <motion.div
+            id="celebration-toast"
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -16 }}
+            className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-[360px] z-50 pointer-events-none"
+          >
+            <div className="flex items-center gap-3 p-3.5 rounded-[16px] bg-[#0B1220]/95 border border-[#22D3EE]/40 shadow-[0_0_30px_rgba(34,211,238,0.2)]">
+              <div className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-[#22D3EE] to-[#8B7BFF] flex items-center justify-center">
+                <Trophy className="w-5 h-5 text-[#031018]" />
               </div>
-
-              <div className="space-y-1.5 pt-12">
-                <div className="flex items-center justify-center gap-1.5 text-[12px] font-semibold text-[#7C6CFF]">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Treino Concluído!</span>
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <h4 className="font-semibold text-[20px] text-[#F2F3F5] truncate">{lastFinishedWorkoutStats.name}</h4>
-                <p className="text-[13px] text-[#9AA1AD] max-w-xs mx-auto">Parabéns por registrar mais uma sessão de treinos. Sua constância gera grandes resultados!</p>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-[#F2F3F5] truncate">Treino concluído: {lastFinishedWorkoutStats.name}</div>
+                <div className="text-[12px] text-[#9AA1AD] tabular-nums">{lastFinishedWorkoutStats.durationMins} min · {lastFinishedWorkoutStats.sets} séries · {lastFinishedWorkoutStats.volume} kg</div>
               </div>
-
-              <div className="grid grid-cols-3 gap-2 py-4 my-4 border-y border-[rgba(255,255,255,0.07)] bg-[#1C1F26] p-3 rounded-[16px]">
-                <div>
-                  <span className="text-[11px] text-[#6B7280] font-medium block">Duração</span>
-                  <p className="font-semibold tabular-nums text-[#F2F3F5] text-[16px]">{lastFinishedWorkoutStats.durationMins} min</p>
-                </div>
-                <div>
-                  <span className="text-[11px] text-[#6B7280] font-medium block">Volume</span>
-                  <p className="font-semibold tabular-nums text-[#7C6CFF] text-[16px]">{lastFinishedWorkoutStats.volume} kg</p>
-                </div>
-                <div>
-                  <span className="text-[11px] text-[#6B7280] font-medium block">Séries</span>
-                  <p className="font-semibold tabular-nums text-[#F2F3F5] text-[16px]">{lastFinishedWorkoutStats.sets}</p>
-                </div>
-              </div>
-
-              <button
-                id="btn-close-celebration"
-                onClick={() => {
-                  setShowCelebration(false);
-                  setLastFinishedWorkoutStats(null);
-                }}
-                className="w-full min-h-[48px] bg-gradient-to-r from-[#7C6CFF] to-[#6A5BF0] hover:from-[#8E80FF] hover:to-[#7C6CFF] rounded-[14px] text-white font-semibold text-[14px] transition cursor-pointer shadow-lg shadow-[#7C6CFF]/20"
-              >
-                Concluir e Voltar
-              </button>
-            </motion.div>
-          </div>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
